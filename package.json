@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:lafetch": "tsx --test core/lafetch/__tests__/*.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
@@ -19,6 +20,7 @@
     "next": "^15.0.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "read-excel-file": "^5.8.8",
     "tailwind-merge": "^2.5.4",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^3.23.8"
@@ -30,6 +32,7 @@
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.10",
     "tailwindcss": "^3.4.14",
+    "tsx": "^4.23.16",
     "typescript": "^5.6.3"
   },
   "engines": {
