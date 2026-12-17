@@ -151,3 +151,28 @@ export function MembersPanel({ members, invites, selfEmail }: { members: { email
     </div>
   );
 }
+
+export function ProviderTest() {
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<string | null>(null);
+  async function run() {
+    setBusy(true);
+    setOut(null);
+    const res = await fetch("/api/la-fetch/provider-test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ input }) });
+    const j = (await res.json().catch(() => ({ ok: false, error: "Bad response" }))) as { ok: boolean; error?: string; provider?: string; username?: string; relay?: { lafetchUsername: string; relayUrl: string } | null; links?: string[] };
+    setBusy(false);
+    if (!j.ok) return setOut(`❌ ${j.error ?? "Failed"}`);
+    setOut(j.relay ? `✅ @${j.username}: Relay link found — ${j.relay.lafetchUsername} (${j.relay.relayUrl}) · via ${j.provider}` : `✅ @${j.username}: profile read via ${j.provider}, no Relay link in bio${j.links?.length ? ` (link: ${j.links[0]})` : ""}`);
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <input className={cn(field, "max-w-xs")} value={input} onChange={(e) => setInput(e.target.value)} placeholder="@username or Instagram URL" aria-label="Instagram username to test" />
+        <button type="button" className={btn.outline} disabled={busy || !input.trim()} onClick={run}>{busy ? "Checking…" : "Test a username"}</button>
+      </div>
+      {out && <p className="text-sm" role="status">{out}</p>}
+      <p className="text-xs text-muted-foreground">Runs one live check through the data sources above. Nothing is saved.</p>
+    </div>
+  );
+}

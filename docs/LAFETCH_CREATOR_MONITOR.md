@@ -42,6 +42,32 @@ UI under `web/components/lafetch/*`, data in `lafetch_*` tables.
 4. Sign in at `decodecreator.com`, open `/la-fetch`, set **Settings → Send
    reminders to**, press **Send test email**, then add creators.
 
+## Free data source: Instagram Graph API (Business Discovery)
+
+Checked first, at no cost. It reads the bio and website of any **Business or
+Creator** Instagram account; personal accounts fall through to the paid
+providers (if configured) or show *Check failed*. Limit is roughly 200
+calls/hour for your account, so set **Settings → Creators per scheduler run**
+to about 25–30 with the 10-minute cron.
+
+One-time setup:
+1. Use an Instagram account you control (for example LaFetch's). In the Instagram
+   app go to Settings → Account type and switch it to **Professional (Business or
+   Creator)**, then link it to a **Facebook Page** you manage.
+2. Go to developers.facebook.com, choose **Create app**, and pick the Business type.
+   You are its admin. In Development mode it works for your own account without
+   App Review.
+3. Open the **Graph API Explorer**, select the app, and generate a user token with
+   `instagram_basic`, `pages_show_list`, `pages_read_engagement` (plus
+   `business_management` if your Page is in Business Manager).
+4. In the Explorer, run `me/accounts?fields=name,instagram_business_account`.
+   The `instagram_business_account.id` (starts with 178414…) is `IG_GRAPH_USER_ID`.
+5. Use a long-lived token. Either exchange the token for a 60-day one (Access Token
+   Debugger, then "Extend"), or, better, create a **System User** token in Business
+   Settings, which doesn't expire.
+6. Set `IG_GRAPH_ACCESS_TOKEN` and `IG_GRAPH_USER_ID` in Railway, redeploy, and
+   use **Settings → Test a username** to confirm.
+
 ## How monitoring works
 
 - Each cron tick checks creators whose `next_check_at` is due (batch size and
@@ -49,7 +75,7 @@ UI under `web/components/lafetch/*`, data in `lafetch_*` tables.
   automations (daily / weekly / not-added reminders), "new creators checked"
   emails and email retries. A database lease prevents overlapping ticks.
 - Default frequency 24 h. **Check now** works for one, selected, or all creators.
-- Bio data comes only from licensed providers (HikerAPI → EnsembleData). The
+- Bio data comes from Instagram's official Graph API first, then licensed providers (HikerAPI → EnsembleData). The
   monitor does **not** use DecodeCreator's shared adapter chain because that
   falls back to mock data and caches profiles; here a provider error is
   always `CHECK FAILED`, never a removal.

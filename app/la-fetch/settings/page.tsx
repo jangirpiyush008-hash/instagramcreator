@@ -1,4 +1,4 @@
-import { EmailLog, EmailSettings, MembersPanel, MonitoringSettingsForm } from "@/web/components/lafetch/SettingsPanels";
+import { EmailLog, EmailSettings, MembersPanel, MonitoringSettingsForm, ProviderTest } from "@/web/components/lafetch/SettingsPanels";
 import { PageHeader, Panel } from "@/web/components/lafetch/ui";
 import { fmtAgo } from "@/web/components/lafetch/format";
 import type { NotificationLog } from "@/core/lafetch/types";
@@ -17,7 +17,8 @@ export default async function SettingsPage() {
     isOwner ? db.from("lafetch_members").select("email,role").order("created_at") : Promise.resolve({ data: [] }),
     isOwner ? db.from("lafetch_member_invites").select("email,role").order("created_at") : Promise.resolve({ data: [] }),
   ]);
-  const providers = [process.env.HIKER_API_KEY ? "HikerAPI" : null, process.env.ENSEMBLEDATA_TOKEN ? "EnsembleData" : null].filter(Boolean);
+  const graphReady = !!(process.env.IG_GRAPH_ACCESS_TOKEN && process.env.IG_GRAPH_USER_ID);
+  const providers = [graphReady ? "Instagram API (free)" : null, process.env.HIKER_API_KEY ? "HikerAPI" : null, process.env.ENSEMBLEDATA_TOKEN ? "EnsembleData" : null].filter(Boolean);
   const emailReady = !!process.env.RESEND_API_KEY;
   const cronReady = (process.env.LAFETCH_CRON_SECRET ?? "").length >= 16;
   const heartbeatOk = settings.last_tick_at && Date.now() - new Date(settings.last_tick_at).getTime() < 60 * 60 * 1000;
@@ -32,11 +33,13 @@ export default async function SettingsPage() {
 
       <Panel title="System status">
         <ul className="text-sm space-y-1.5">
-          <li>{providers.length ? "✅" : "⚠️"} Instagram data provider: {providers.length ? providers.join(" → ") : "not configured — set HIKER_API_KEY or ENSEMBLEDATA_TOKEN"}</li>
+          <li>{graphReady ? "✅" : "⚠️"} Free Instagram API (Business Discovery): {graphReady ? "configured" : "not set — add IG_GRAPH_ACCESS_TOKEN and IG_GRAPH_USER_ID"}</li>
+          <li>{providers.length ? "✅" : "⚠️"} Data sources, in order: {providers.length ? providers.join(" → ") : "none configured"}</li>
           <li>{emailReady ? "✅" : "⚠️"} Email delivery (Resend): {emailReady ? `configured${process.env.LAFETCH_EMAIL_FROM ? ` · from ${process.env.LAFETCH_EMAIL_FROM}` : ""}` : "RESEND_API_KEY not set"}</li>
           <li>{cronReady ? "✅" : "⚠️"} Scheduler secret: {cronReady ? "set" : "LAFETCH_CRON_SECRET not set (16+ chars)"}</li>
           <li>{heartbeatOk ? "✅" : "⚠️"} Scheduler heartbeat: {settings.last_tick_at ? `last run ${fmtAgo(settings.last_tick_at)}` : "never ran"}{!heartbeatOk && " — a cron job must call POST /api/la-fetch/cron every 5–15 minutes"}</li>
         </ul>
+        {edit && <div className="mt-4 pt-4 border-t border-border"><ProviderTest /></div>}
       </Panel>
 
       <Panel title="Monitoring schedule">
