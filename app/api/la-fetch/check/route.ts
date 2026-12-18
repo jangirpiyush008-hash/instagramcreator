@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { runTick } from "@/core/lafetch/engine";
+import { runUntilDrained } from "@/core/lafetch/engine";
 import { audit, bad, engineDeps, lafetchDb, readJson, requireLafetch } from "@/web/lib/lafetch-server";
 
 export const runtime = "nodejs";
@@ -26,6 +26,7 @@ export async function POST(req: Request) {
   if (error) return bad(error.message, 500);
   const count = parsed.data.all ? null : parsed.data.ids!.length;
   await audit(m, "creators.check_now", "creator", null, { all: !!parsed.data.all, count });
-  const res = await runTick(engineDeps(), { trigger: "manual", maxCreators: 15 });
+  // Check the whole queue now (about 45 s of work); any rest stays queued.
+  const res = await runUntilDrained(engineDeps(), { budgetMs: 45_000 });
   return NextResponse.json({ ok: true, result: res });
 }

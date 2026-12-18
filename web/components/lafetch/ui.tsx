@@ -17,7 +17,7 @@ export const STATUS_LABEL: Record<CreatorStatus, string> = {
   NOT_ADDED: "Not added",
   CHECK_FAILED: "Check failed",
   PROFILE_UNAVAILABLE: "Profile unavailable",
-  PENDING: "Checking…",
+  PENDING: "Queued",
 };
 
 export function StatusBadge({ status }: { status: CreatorStatus }) {

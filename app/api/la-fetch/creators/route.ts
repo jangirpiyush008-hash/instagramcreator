@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { addCreators, runTick } from "@/core/lafetch/engine";
+import { addCreators, runUntilDrained } from "@/core/lafetch/engine";
 import { buildImportPreview } from "@/core/lafetch/import";
 import { importSchema } from "@/core/lafetch/validation";
 import { CREATOR_STATUSES } from "@/core/lafetch/types";
@@ -47,8 +47,8 @@ export async function POST(req: Request) {
   if (result.inserted.length > 0) {
     await lafetchDb().from("lafetch_monitored_creators").update({ created_by: m.userId }).in("id", result.inserted.map((c) => c.id));
     await audit(m, "creators.import", "import_batch", result.batchId, { count: result.inserted.length, received: usernames.length });
-    // Check the first few right away; the scheduler picks up the rest.
-    await runTick(deps, { trigger: "manual", maxCreators: Math.min(10, result.inserted.length) }).catch(() => null);
+    // Check them right away (within ~40 s); the scheduler picks up any rest.
+    await runUntilDrained(deps, { budgetMs: 40_000 }).catch(() => null);
   }
   return NextResponse.json({ ok: true, preview, imported: result.inserted.length, skipped: preview.length - result.inserted.length, batchId: result.batchId });
 }

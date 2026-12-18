@@ -81,6 +81,13 @@ Each scheduler run reads the sheet at most every 10 minutes. Usernames that aren
 "new creators checked" email; removal and restoration alerts then work as for any other creator. Deleting a row from the sheet never deletes the
 creator or its history (archive it in the app instead). A sheet error is shown on the Settings page and never stops monitoring.
 
+## Built-in scheduler
+
+The Next.js server runs the monitoring tick itself every 5 minutes (`instrumentation.ts` → `web/lib/lafetch-scheduler.ts`), so no external cron
+is required. The `/api/la-fetch/cron` endpoint still works as an extra trigger; the database lease prevents overlapping runs. Set
+`LAFETCH_INTERNAL_SCHEDULER=off` to disable the built-in one. "Check now", imports and "Sync now" check the whole queue in the request
+(about 45 seconds of work) instead of a single batch.
+
 ## How monitoring works
 
 - Each cron tick checks creators whose `next_check_at` is due (batch size and

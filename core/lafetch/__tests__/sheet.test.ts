@@ -109,3 +109,17 @@ test("sync is off unless enabled", async () => {
   assert.equal((await syncSheet(env.deps, { force: true })).skipped, "Sheet sync is off");
   assert.equal(env.sheet.state.calls.length, 0);
 });
+
+test("Check now drains the whole queue, not just one batch", async () => {
+  const { runUntilDrained } = await import("../engine");
+  const env = setup();
+  const { addCreators } = await import("../engine");
+  const names = Array.from({ length: 28 }, (_, i) => `creator_${i}`);
+  for (const n of names) env.provider.set(n, { bio: i(n) });
+  function i(n: string) { return n.endsWith("7") ? "relay.la-fetch.com/u/" + n : "no link"; }
+  await addCreators(env.deps, names.map((n) => ({ instagram_username: n, profile_url: `https://www.instagram.com/${n}/` })));
+  const r = await runUntilDrained(env.deps, { budgetMs: 30_000 });
+  assert.equal(r.stoppedBy, "done");
+  assert.equal(r.checked, 28);
+  assert.equal((await env.store.listCreators()).filter((c) => c.status === "PENDING").length, 0);
+});

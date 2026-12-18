@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runTick, syncSheet } from "@/core/lafetch/engine";
+import { runUntilDrained, syncSheet } from "@/core/lafetch/engine";
 import { audit, engineDeps, requireLafetch } from "@/web/lib/lafetch-server";
 
 export const runtime = "nodejs";
@@ -16,6 +16,6 @@ export async function POST() {
   if (result.skipped) return NextResponse.json({ ok: false, error: "Turn on sheet sync and save a sheet link first" }, { status: 400 });
   if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 502 });
   await audit(m, "sheet.sync", "settings", "1", { added: result.added, alreadyMonitored: result.alreadyMonitored, invalid: result.invalid });
-  if (result.added > 0) await runTick(deps, { trigger: "manual", maxCreators: Math.min(10, result.added) }).catch(() => null);
+  if (result.added > 0) await runUntilDrained(deps, { budgetMs: 40_000 }).catch(() => null);
   return NextResponse.json({ ...result, ok: true });
 }

@@ -466,3 +466,32 @@ export async function syncSheet(deps: EngineDeps, opts: { force?: boolean } = {}
     return { ok: false, error: msg, ...none };
   }
 }
+
+// ── Check everything that is due, within a time budget ──────────────
+
+/**
+ * Run ticks back to back until no creator is due, the provider rate-limits,
+ * another run holds the lock, or the time budget is spent. Used by the
+ * "Check now" / import / sheet buttons so a click checks the whole queue
+ * instead of one batch; anything left over stays queued for the scheduler.
+ */
+export async function runUntilDrained(
+  deps: EngineDeps,
+  opts: { trigger?: "scheduled" | "manual"; budgetMs?: number; batch?: number } = {},
+): Promise<{ ticks: number; checked: number; failed: number; stoppedBy: "done" | "budget" | "rate_limit" | "locked" }> {
+  const started = Date.now();
+  const budget = opts.budgetMs ?? 45_000;
+  let ticks = 0;
+  let checked = 0;
+  let failed = 0;
+  for (;;) {
+    const r = await runTick(deps, { trigger: opts.trigger ?? "manual", maxCreators: opts.batch ?? 10 });
+    ticks++;
+    if (!r.ok) return { ticks, checked, failed, stoppedBy: "locked" };
+    checked += r.check?.checked ?? 0;
+    failed += r.check?.failed ?? 0;
+    if (!r.check || r.check.checked === 0) return { ticks, checked, failed, stoppedBy: "done" };
+    if (r.check.rateLimited) return { ticks, checked, failed, stoppedBy: "rate_limit" };
+    if (Date.now() - started > budget) return { ticks, checked, failed, stoppedBy: "budget" };
+  }
+}
