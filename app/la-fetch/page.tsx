@@ -21,6 +21,8 @@ export default async function LafetchOverview() {
   ]);
   const tz = settings.timezone;
   const nextDue = rows.map((r) => r.next_check_at).filter((d): d is string => !!d).sort()[0] ?? null;
+  const nowMs = Date.now();
+  const queued = rows.filter((r) => r.next_check_at && new Date(r.next_check_at).getTime() <= nowMs).length;
   const lastRun = runs[0];
 
   return (
@@ -62,7 +64,7 @@ export default async function LafetchOverview() {
           </div>
           <div className="text-sm">
             <div className="text-muted-foreground text-xs uppercase tracking-wider">Next scheduled check</div>
-            <div className="font-medium">{!settings.monitoring_enabled ? "Paused" : nextDue ? `${fmtDate(nextDue, tz)} (${fmtAgo(nextDue)})` : "—"}</div>
+            <div className="font-medium">{!settings.monitoring_enabled ? "Paused" : queued > 0 ? `Now · ${queued} creator${queued === 1 ? "" : "s"} queued` : nextDue ? `${fmtDate(nextDue, tz)} (${fmtAgo(nextDue)})` : "—"}</div>
           </div>
           <div className="text-sm">
             <div className="text-muted-foreground text-xs uppercase tracking-wider">Last run</div>
