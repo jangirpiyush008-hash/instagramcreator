@@ -111,7 +111,9 @@ export function CreatorsTable({ creators, canEdit, showStatusFilter = true, init
                       <Link href={`/la-fetch/creators/${c.id}`} className="font-medium hover:underline">@{c.instagram_username}</Link>
                       {c.display_name && <div className="text-xs text-muted-foreground">{c.display_name}</div>}
                     </td>
-                    <td className="p-3"><StatusBadge status={c.status} />{c.status === "CHECK_FAILED" && c.last_error && <div className="text-[11px] text-muted-foreground mt-1 max-w-[220px] truncate" title={c.last_error}>{c.last_error}</div>}</td>
+                    <td className="p-3">{c.status === "CHECK_FAILED" && (c.last_error ?? "").startsWith("Only the first bio link") ? (
+                      <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300" title={c.last_error ?? ""}>Relay not first link</span>
+                    ) : <StatusBadge status={c.status} />}{c.status === "CHECK_FAILED" && c.last_error && !c.last_error.startsWith("Only the first bio link") && <div className="text-[11px] text-muted-foreground mt-1 max-w-[220px] truncate" title={c.last_error}>{c.last_error}</div>}</td>
                     <td className="p-3">
                       {relayUser ? (
                         <a href={relayUrl ?? "#"} target="_blank" rel="noopener noreferrer" className={"hover:underline " + (c.lafetch_username ? "" : "line-through text-muted-foreground")}>{relayUser}</a>

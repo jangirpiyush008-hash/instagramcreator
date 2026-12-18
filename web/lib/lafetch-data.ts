@@ -19,7 +19,7 @@ export async function loadCreators(status?: string): Promise<MonitoredCreator[]>
 }
 
 export async function loadStatusCounts() {
-  const { data } = await lafetchDb().from("lafetch_monitored_creators").select("status,link_state,id,instagram_username,display_name,removed_at,restored_at,previous_lafetch_username,lafetch_username,profile_url,not_added_since,created_at,next_check_at").is("archived_at", null).limit(20000);
+  const { data } = await lafetchDb().from("lafetch_monitored_creators").select("status,link_state,id,instagram_username,display_name,removed_at,restored_at,previous_lafetch_username,lafetch_username,profile_url,not_added_since,created_at,next_check_at,last_error").is("archived_at", null).limit(20000);
   const rows = (data ?? []) as MonitoredCreator[];
   return { rows, counts: countStatuses(rows) };
 }

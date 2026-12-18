@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CheckButton } from "@/web/components/lafetch/CheckButton";
+import { RelayFirstList } from "@/web/components/lafetch/RelayFirstList";
 import { Empty, Kpi, PageHeader, Panel, StatusBadge, btn } from "@/web/components/lafetch/ui";
 import { EVENT_LABEL, fmtAgo, fmtDate } from "@/web/components/lafetch/format";
 import { loadRecentEvents, loadRecentNotifications, loadRuns, loadStatusCounts } from "@/web/lib/lafetch-data";
@@ -24,6 +25,8 @@ export default async function LafetchOverview() {
   const nowMs = Date.now();
   const queued = rows.filter((r) => r.next_check_at && new Date(r.next_check_at).getTime() <= nowMs).length;
   const lastRun = runs[0];
+  // Free-API reads that saw another link first: the Relay link may be hidden.
+  const relayNotFirst = rows.filter((r) => r.status === "CHECK_FAILED" && (r.last_error ?? "").startsWith("Only the first bio link"));
 
   return (
     <div className="space-y-6">
@@ -76,6 +79,12 @@ export default async function LafetchOverview() {
           </div>
         </div>
       </Panel>
+
+      {relayNotFirst.length > 0 && (
+        <Panel title={`Ask to move the Relay link first (${relayNotFirst.length})`}>
+          <RelayFirstList rows={relayNotFirst.map((r) => ({ id: r.id, instagram_username: r.instagram_username, display_name: r.display_name }))} />
+        </Panel>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Panel title="Recent removals" action={<Link href="/la-fetch/removed" className="text-xs text-primary hover:underline">View all</Link>}>
