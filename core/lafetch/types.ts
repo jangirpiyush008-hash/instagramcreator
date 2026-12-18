@@ -92,6 +92,11 @@ export interface MonitoringSettings {
   lock_until: string | null;
   lock_owner: string | null;
   last_tick_at: string | null;
+  /** Google Sheet the creator list is synced from (null = off). */
+  sheet_url?: string | null;
+  sheet_sync_enabled?: boolean;
+  sheet_last_synced_at?: string | null;
+  sheet_last_status?: string | null;
 }
 
 export const DEFAULT_SETTINGS: MonitoringSettings = {
@@ -106,6 +111,10 @@ export const DEFAULT_SETTINGS: MonitoringSettings = {
   lock_until: null,
   lock_owner: null,
   last_tick_at: null,
+  sheet_url: null,
+  sheet_sync_enabled: false,
+  sheet_last_synced_at: null,
+  sheet_last_status: null,
 };
 
 export const TRIGGER_TYPES = [

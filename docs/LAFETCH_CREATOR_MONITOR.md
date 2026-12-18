@@ -68,6 +68,19 @@ One-time setup:
 6. Set `IG_GRAPH_ACCESS_TOKEN` and `IG_GRAPH_USER_ID` in Railway, redeploy, and
    use **Settings → Test a username** to confirm.
 
+## Google Sheet sync
+
+Keep the creator list in a Google Sheet instead of importing by hand.
+
+1. Run `supabase/migrations/0015_lafetch_sheet_sync.sql` in Supabase (adds four settings columns).
+2. In the sheet: **Share → General access → Anyone with the link → Viewer**. No Google API key is needed; the sheet is read through its public CSV export.
+3. Put Instagram links or @usernames in a column named **Instagram** (optional **Name** and **Notes** columns), or simply one link per row.
+4. Paste the sheet link in **/la-fetch/settings → Google Sheet sync**, then click **Sync now**.
+
+Each scheduler run reads the sheet at most every 10 minutes. Usernames that aren't monitored yet are added, checked right away and reported in one
+"new creators checked" email; removal and restoration alerts then work as for any other creator. Deleting a row from the sheet never deletes the
+creator or its history (archive it in the app instead). A sheet error is shown on the Settings page and never stops monitoring.
+
 ## How monitoring works
 
 - Each cron tick checks creators whose `next_check_at` is due (batch size and

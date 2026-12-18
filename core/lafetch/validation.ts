@@ -48,6 +48,8 @@ export const settingsSchema = z
     timezone: z.string().refine(isValidTimeZone, "Unknown time zone"),
     default_recipients: z.array(email).max(25),
     monitoring_enabled: z.boolean(),
+    sheet_url: z.string().trim().max(500).url().refine((v) => v.startsWith("https://docs.google.com/spreadsheets/"), "Must be a Google Sheets link").nullable(),
+    sheet_sync_enabled: z.boolean(),
   })
   .partial();
 

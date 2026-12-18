@@ -119,7 +119,9 @@ const NOTES_HEADERS = ["notes", "note", "comment", "comments"];
 export function rowsFromTable(table: string[][]): ImportInputRow[] {
   if (table.length === 0) return [];
   const header = (table[0] ?? []).map((h) => h.trim().toLowerCase().replace(/[\s-]+/g, "_"));
-  const urlIdx = header.findIndex((h) => URL_HEADERS.includes(h));
+  let urlIdx = header.findIndex((h) => URL_HEADERS.includes(h));
+  // Looser match for headers like "Instagram Link" or "IG handle".
+  if (urlIdx < 0) urlIdx = header.findIndex((h) => /instagram|^ig_|_ig$|^ig$|handle|username|profile/.test(h));
   if (urlIdx >= 0) {
     const nameIdx = header.findIndex((h) => NAME_HEADERS.includes(h));
     const notesIdx = header.findIndex((h) => NOTES_HEADERS.includes(h));

@@ -176,3 +176,54 @@ export function ProviderTest() {
     </div>
   );
 }
+
+export function GoogleSheetSync({ initial, canEdit }: { initial: { sheet_url: string | null; sheet_sync_enabled: boolean; sheet_last_synced_at: string | null; sheet_last_status: string | null }; canEdit: boolean }) {
+  const router = useRouter();
+  const [url, setUrl] = useState(initial.sheet_url ?? "");
+  const [enabled, setEnabled] = useState(initial.sheet_sync_enabled || !initial.sheet_url);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function save(): Promise<boolean> {
+    const res = await call("/api/la-fetch/settings", "PATCH", { sheet_url: url.trim() || null, sheet_sync_enabled: !!url.trim() && enabled });
+    setMsg(res.ok ? "Saved." : res.error ?? "Save failed");
+    router.refresh();
+    return res.ok;
+  }
+  async function syncNow() {
+    setBusy(true);
+    setMsg("Reading the sheet…");
+    if (!(await save())) return setBusy(false);
+    const res = await fetch("/api/la-fetch/sheet-sync", { method: "POST" });
+    const j = (await res.json().catch(() => ({ ok: false, error: "Bad response" }))) as { ok: boolean; error?: string; added?: number; alreadyMonitored?: number; invalid?: number; addedUsernames?: string[] };
+    setBusy(false);
+    setMsg(j.ok
+      ? `Synced: ${j.added} new creator${j.added === 1 ? "" : "s"} added${j.addedUsernames?.length ? ` (${j.addedUsernames.slice(0, 8).map((u) => "@" + u).join(", ")}${j.addedUsernames.length > 8 ? "…" : ""})` : ""} · ${j.alreadyMonitored} already monitored${j.invalid ? ` · ${j.invalid} invalid rows` : ""}.`
+      : `❌ ${j.error ?? "Sync failed"}`);
+    router.refresh();
+  }
+  const status = initial.sheet_last_status;
+  return (
+    <div className="space-y-3">
+      <label htmlFor="lf-sheet" className="text-sm font-medium">Google Sheet link</label>
+      <input id="lf-sheet" className={field} value={url} disabled={!canEdit} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…/edit" />
+      <p className="text-xs text-muted-foreground">
+        Share the sheet as <b>Anyone with the link → Viewer</b>. Put Instagram links or @usernames in a column named <b>Instagram</b> (optional columns: <b>Name</b>, <b>Notes</b>), or just one link per row.
+        The sheet is read every {10} minutes: new usernames are added, checked and emailed to you. Deleting a row never deletes a creator or its history.
+      </p>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!canEdit} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Keep syncing automatically</label>
+      {canEdit && (
+        <div className="flex flex-wrap gap-2 items-center">
+          <button type="button" className={btn.primary} disabled={busy} onClick={save}>Save</button>
+          <button type="button" className={btn.outline} disabled={busy || !url.trim()} onClick={syncNow}>{busy ? "Syncing…" : "Sync now"}</button>
+          {msg && <span className="text-sm" role="status">{msg}</span>}
+        </div>
+      )}
+      {status && (
+        <p className={cn("text-xs", status.startsWith("Error") ? "text-red-600" : "text-muted-foreground")}>
+          Last sync{initial.sheet_last_synced_at ? ` ${fmtAgo(initial.sheet_last_synced_at)}` : ""}: {status}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { EmailLog, EmailSettings, MembersPanel, MonitoringSettingsForm, ProviderTest } from "@/web/components/lafetch/SettingsPanels";
+import { EmailLog, EmailSettings, GoogleSheetSync, MembersPanel, MonitoringSettingsForm, ProviderTest } from "@/web/components/lafetch/SettingsPanels";
 import { PageHeader, Panel } from "@/web/components/lafetch/ui";
 import { fmtAgo } from "@/web/components/lafetch/format";
 import type { NotificationLog } from "@/core/lafetch/types";
@@ -29,6 +29,13 @@ export default async function SettingsPage() {
 
       <Panel title="Email reminders">
         <EmailSettings initial={settings.default_recipients} canEdit={edit} />
+      </Panel>
+
+      <Panel title="Google Sheet sync">
+        <GoogleSheetSync
+          initial={{ sheet_url: settings.sheet_url ?? null, sheet_sync_enabled: !!settings.sheet_sync_enabled, sheet_last_synced_at: settings.sheet_last_synced_at ?? null, sheet_last_status: settings.sheet_last_status ?? null }}
+          canEdit={edit}
+        />
       </Panel>
 
       <Panel title="System status">

@@ -6,6 +6,8 @@
 // dedup_keys in the store, which makes every step safe to re-run.
 
 import type { BioProvider } from "./bio-provider";
+import { buildImportPreview } from "./import";
+import { fetchSheetRows, SHEET_SYNC_MINUTES, type FetchLike } from "./sheet";
 import type { Mailer } from "./mailer";
 import { dailySummary, newCreatorsSummary, noLinkList, weeklySummary } from "./reports";
 import { allConditionsMatch, DEFAULT_RULES, renderTemplate, templateVars, textToHtml, triggersForEvent } from "./rules";
@@ -22,6 +24,8 @@ export interface EngineDeps {
   provider: BioProvider;
   mailer: Mailer;
   now?: () => Date;
+  /** Used for the Google Sheet download (tests inject a fake). */
+  fetch?: FetchLike;
 }
 
 const nowOf = (d: EngineDeps) => (d.now ? d.now() : new Date());
@@ -353,6 +357,7 @@ export interface TickResult {
   scheduledFired: number;
   importsNotified: number;
   emailsRetried: number;
+  sheet?: SheetSyncResult;
 }
 
 export async function runTick(deps: EngineDeps, opts: { trigger?: "scheduled" | "manual"; maxCreators?: number; lockOwner?: string } = {}): Promise<TickResult> {
@@ -362,6 +367,9 @@ export async function runTick(deps: EngineDeps, opts: { trigger?: "scheduled" | 
   if (!locked) return { ok: false, skipped: "Another monitoring run is in progress", scheduledFired: 0, importsNotified: 0, emailsRetried: 0 };
   try {
     await ensureDefaultRules(deps);
+    // Pull new creators from the linked Google Sheet first, so they are
+    // checked in this same run. A sheet error never blocks monitoring.
+    const sheet = await syncSheet(deps).catch((e: unknown) => ({ ok: false, added: 0, alreadyMonitored: 0, invalid: 0, error: e instanceof Error ? e.message : String(e) }) as SheetSyncResult);
     const s = await deps.store.getSettings();
     let check: CheckSummary | undefined;
     let runId: string | undefined;
@@ -381,7 +389,7 @@ export async function runTick(deps: EngineDeps, opts: { trigger?: "scheduled" | 
     const scheduledFired = await runScheduledAutomations(deps);
     const emailsRetried = await retryDueNotifications(deps);
     await deps.store.updateSettings({ last_tick_at: nowOf(deps).toISOString() });
-    return { ok: true, runId, check, scheduledFired, importsNotified, emailsRetried };
+    return { ok: true, runId, check, scheduledFired, importsNotified, emailsRetried, sheet: sheet.skipped ? undefined : sheet };
   } finally {
     await deps.store.releaseLock(owner);
   }
@@ -405,4 +413,56 @@ export async function addCreators(
   }
   const insertedSet = new Set(inserted.map((c) => c.instagram_username));
   return { inserted, skipped: [...existing, ...fresh.filter((r) => !insertedSet.has(r.instagram_username)).map((r) => r.instagram_username)], batchId: batch.id };
+}
+
+// ── Google Sheet sync ───────────────────────────────────────────────
+
+export interface SheetSyncResult {
+  ok: boolean;
+  skipped?: string;
+  added: number;
+  alreadyMonitored: number;
+  invalid: number;
+  addedUsernames?: string[];
+  error?: string;
+}
+
+/**
+ * Read the linked Google Sheet and start monitoring any username that is
+ * not monitored yet. Runs at most every SHEET_SYNC_MINUTES unless forced.
+ * Rows removed from the sheet are left alone: history is never deleted.
+ */
+export async function syncSheet(deps: EngineDeps, opts: { force?: boolean } = {}): Promise<SheetSyncResult> {
+  const s = await deps.store.getSettings();
+  const none = { added: 0, alreadyMonitored: 0, invalid: 0 };
+  if (!s.sheet_url || !s.sheet_sync_enabled) return { ok: true, skipped: "Sheet sync is off", ...none };
+  const now = nowOf(deps);
+  if (!opts.force && s.sheet_last_synced_at && now.getTime() - new Date(s.sheet_last_synced_at).getTime() < SHEET_SYNC_MINUTES * 60_000) {
+    return { ok: true, skipped: "Synced recently", ...none };
+  }
+  try {
+    const rows = await fetchSheetRows(s.sheet_url, deps.fetch);
+    const prelim = buildImportPreview(rows, []);
+    const existing = await deps.store.existingUsernames(prelim.flatMap((p) => (p.instagramUsername ? [p.instagramUsername] : [])));
+    const preview = buildImportPreview(rows, existing);
+    const ready = preview.filter((p) => p.status === "ready" && p.instagramUsername && p.profileUrl);
+    const result = ready.length
+      ? await addCreators(deps, ready.map((p) => ({ instagram_username: p.instagramUsername!, profile_url: p.profileUrl!, display_name: p.displayName ?? null, notes: p.notes ?? null })))
+      : { inserted: [] };
+    const out: SheetSyncResult = {
+      ok: true,
+      added: result.inserted.length,
+      alreadyMonitored: preview.filter((p) => p.status === "already_monitored").length,
+      invalid: preview.filter((p) => p.status === "invalid").length,
+      addedUsernames: result.inserted.map((c) => c.instagram_username),
+    };
+    const parts = [`${rows.length} row${rows.length === 1 ? "" : "s"} read`, `${out.added} new added`, `${out.alreadyMonitored} already monitored`];
+    if (out.invalid) parts.push(`${out.invalid} invalid`);
+    await deps.store.updateSettings({ sheet_last_synced_at: now.toISOString(), sheet_last_status: `OK · ${parts.join(" · ")}` });
+    return out;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await deps.store.updateSettings({ sheet_last_synced_at: now.toISOString(), sheet_last_status: `Error · ${msg}`.slice(0, 500) });
+    return { ok: false, error: msg, ...none };
+  }
 }
