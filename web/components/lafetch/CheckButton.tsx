@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { btn } from "./ui";
 
-type TickResult = { ok?: boolean; skipped?: string; check?: { checked: number; succeeded: number; failed: number; rateLimited: boolean } };
+type DrainResult = { ticks: number; checked: number; failed: number; stoppedBy: "done" | "budget" | "rate_limit" | "locked" };
 
 export function CheckButton({ ids, all, label = "Check now", className, disabled }: { ids?: string[]; all?: boolean; label?: string; className?: string; disabled?: boolean }) {
   const router = useRouter();
@@ -16,12 +16,17 @@ export function CheckButton({ ids, all, label = "Check now", className, disabled
     setMsg(null);
     try {
       const res = await fetch("/api/la-fetch/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(all ? { all: true } : { ids }) });
-      const body = (await res.json()) as { ok: boolean; error?: string; result?: TickResult };
+      const body = (await res.json()) as { ok: boolean; error?: string; result?: DrainResult };
       if (!body.ok) setMsg(body.error ?? "Failed");
-      else if (body.result?.skipped) setMsg(`Queued — ${body.result.skipped.toLowerCase()}`);
-      else if (body.result?.check) {
-        const c = body.result.check;
-        setMsg(`Checked ${c.checked}${c.failed ? ` (${c.failed} failed)` : ""}${c.rateLimited ? " — provider rate limit, rest queued" : all ? " — remaining creators run in the background" : ""}`);
+      else if (body.result) {
+        const r = body.result;
+        const failed = r.failed ? ` (${r.failed} need attention)` : "";
+        setMsg(
+          r.stoppedBy === "locked" && r.checked === 0 ? "Another check is running; these are queued and will run in a moment"
+          : r.stoppedBy === "rate_limit" ? `Checked ${r.checked}${failed}. Instagram rate limit reached; the rest run automatically later`
+          : r.stoppedBy === "budget" ? `Checked ${r.checked}${failed}. The rest continue in the background`
+          : `Checked ${r.checked}${failed}`,
+        );
       } else setMsg("Queued for the next run");
       router.refresh();
     } catch {

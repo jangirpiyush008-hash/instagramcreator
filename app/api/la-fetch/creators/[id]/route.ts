@@ -7,11 +7,23 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(_req: Request, { params }: Ctx) {
+export async function GET(req: Request, { params }: Ctx) {
   const m = await requireLafetch("viewer");
   if (m instanceof NextResponse) return m;
   const { id } = await params;
   const db = lafetchDb();
+  if (new URL(req.url).searchParams.get("preview") === "1") {
+    // Latest check that actually read the profile (bio + links).
+    const { data, error } = await db
+      .from("lafetch_monitoring_logs")
+      .select("bio_excerpt,links,checked_at,provider,outcome,error")
+      .eq("creator_id", id)
+      .not("bio_excerpt", "is", null)
+      .order("checked_at", { ascending: false })
+      .limit(1);
+    if (error) return bad(error.message, 500);
+    return NextResponse.json({ ok: true, snapshot: data?.[0] ?? null });
+  }
   const [c, ev, logs, notes] = await Promise.all([
     db.from("lafetch_monitored_creators").select("*").eq("id", id).maybeSingle(),
     db.from("lafetch_status_events").select("*").eq("creator_id", id).order("occurred_at", { ascending: false }).limit(500),

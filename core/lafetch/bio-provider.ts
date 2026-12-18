@@ -10,6 +10,8 @@
 // EnsembleData — the same licensed providers DecodeCreator already uses).
 // No scraping, no Instagram login automation.
 
+import { primaryRelayLink } from "./relay";
+
 export type BioCheckResult =
   | {
       kind: "ok";
@@ -20,9 +22,22 @@ export type BioCheckResult =
       /** external_url + every bio_links url, already unwrapped */
       links: string[];
       isPrivate?: boolean;
+      /**
+       * false = the source only sees part of the links (Instagram's free
+       * API returns just the first link), so "no Relay link" isn't proof.
+       */
+      linksComplete?: boolean;
     }
   | { kind: "unavailable"; provider: string; reason: string }
-  | { kind: "failed"; provider: string; error: string; rateLimited?: boolean };
+  | {
+      kind: "failed";
+      provider: string;
+      error: string;
+      rateLimited?: boolean;
+      /** The profile was read, but not enough of it to decide (see linksComplete). */
+      inconclusive?: boolean;
+      partial?: { bio: string; links: string[]; fullName?: string };
+    };
 
 export interface BioProvider {
   readonly name: string;
@@ -208,7 +223,10 @@ export class InstagramGraphBioProvider implements BioProvider {
       }
       const bd = body?.business_discovery;
       if (!bd) return { kind: "failed", provider: this.name, error: "Instagram API returned no profile" };
-      return okFromUser(this.name, username, { username: bd.username, full_name: bd.name, biography: bd.biography, external_url: bd.website ?? null });
+      const r = okFromUser(this.name, username, { username: bd.username, full_name: bd.name, biography: bd.biography, external_url: bd.website ?? null });
+      // `website` is only the profile's FIRST link; further links are not
+      // exposed by this API. With no website at all, nothing is hidden.
+      return r.kind === "ok" ? { ...r, linksComplete: !bd.website } : r;
     } catch (e) {
       return { kind: "failed", provider: this.name, error: errMsg(e) };
     }
@@ -258,11 +276,29 @@ export class ChainBioProvider implements BioProvider {
     }
     const errors: string[] = [];
     let rateLimited = false;
+    let partial: Extract<BioCheckResult, { kind: "ok" }> | null = null;
     for (const p of this.providers) {
       const r = await p.fetchBio(username);
+      if (r.kind === "ok" && r.linksComplete === false && !primaryRelayLink([r.bio, ...r.links])) {
+        // Saw only part of the links and no Relay link: ask a source that
+        // sees every link before concluding anything.
+        partial ??= r;
+        continue;
+      }
       if (r.kind !== "failed") return r;
       errors.push(`${p.name}: ${r.error}`);
       rateLimited = rateLimited || !!r.rateLimited;
+    }
+    if (partial) {
+      const first = partial.links[0] ? ` (it shows ${partial.links[0].replace(/^https?:\/\/(www\.)?/, "")})` : "";
+      return {
+        kind: "failed",
+        provider: partial.provider,
+        inconclusive: true,
+        rateLimited,
+        partial: { bio: partial.bio, links: partial.links, fullName: partial.fullName },
+        error: `Only the first bio link is visible to the free Instagram API${first}; the Relay link may be in another link. Add a HikerAPI key to check all links.${errors.length ? ` [${errors.join(" | ")}]` : ""}`.slice(0, 600),
+      };
     }
     return { kind: "failed", provider: this.name, error: errors.join(" | "), rateLimited };
   }

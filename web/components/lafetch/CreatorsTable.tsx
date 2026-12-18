@@ -3,7 +3,8 @@
 import { cn } from "@/web/lib/cn";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { BioPreviewLoader } from "./BioPreview";
 import type { CreatorStatus, MonitoredCreator } from "@/core/lafetch/types";
 import { CheckButton } from "./CheckButton";
 import { fmtAgo } from "./format";
@@ -17,6 +18,8 @@ export function CreatorsTable({ creators, canEdit, showStatusFilter = true, init
   const [status, setStatus] = useState(initialStatus);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const togglePreview = (id: string) => setOpen((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase().replace(/^@/, "");
@@ -92,7 +95,7 @@ export function CreatorsTable({ creators, canEdit, showStatusFilter = true, init
                 <th className="p-3">LaFetch username</th>
                 <th className="p-3 hidden lg:table-cell">{mode === "removed" ? "Removed" : mode === "not-added" ? "Added" : "Last confirmed"}</th>
                 <th className="p-3 hidden md:table-cell">Last checked</th>
-                {canEdit && <th className="p-3" />}
+                <th className="p-3" />
               </tr>
             </thead>
             <tbody>
@@ -101,7 +104,8 @@ export function CreatorsTable({ creators, canEdit, showStatusFilter = true, init
                 const relayUrl = c.relay_url ?? c.previous_relay_url;
                 const dateCol = mode === "removed" ? c.removed_at : mode === "not-added" ? c.not_added_since : c.last_confirmed_at;
                 return (
-                  <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/30">
+                  <Fragment key={c.id}>
+                  <tr className="border-b border-border last:border-0 hover:bg-muted/30">
                     {canEdit && <td className="p-3"><input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Select @${c.instagram_username}`} /></td>}
                     <td className="p-3">
                       <Link href={`/la-fetch/creators/${c.id}`} className="font-medium hover:underline">@{c.instagram_username}</Link>
@@ -115,8 +119,17 @@ export function CreatorsTable({ creators, canEdit, showStatusFilter = true, init
                     </td>
                     <td className="p-3 hidden lg:table-cell text-muted-foreground whitespace-nowrap">{fmtAgo(dateCol)}</td>
                     <td className="p-3 hidden md:table-cell text-muted-foreground whitespace-nowrap">{fmtAgo(c.last_checked_at)}</td>
-                    {canEdit && <td className="p-3 text-right"><CheckButton ids={[c.id]} label="Check" className={btn.ghost} /></td>}
+                    <td className="p-3 text-right whitespace-nowrap">
+                      <button type="button" className={btn.ghost} onClick={() => togglePreview(c.id)} aria-expanded={open.has(c.id)}>{open.has(c.id) ? "Hide preview" : "Preview"}</button>
+                      {canEdit && <CheckButton ids={[c.id]} label="Check" className={btn.ghost} />}
+                    </td>
                   </tr>
+                  {open.has(c.id) && (
+                    <tr className="border-b border-border bg-muted/20">
+                      <td colSpan={canEdit ? 7 : 6} className="p-4"><BioPreviewLoader id={c.id} username={c.instagram_username} displayName={c.display_name} /></td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>

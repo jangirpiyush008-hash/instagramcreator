@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BioPreviewCard } from "@/web/components/lafetch/BioPreview";
 import { CheckButton } from "@/web/components/lafetch/CheckButton";
 import { CreatorEditor } from "@/web/components/lafetch/CreatorEditor";
 import { EVENT_LABEL, EVENT_TONE, fmtDate } from "@/web/components/lafetch/format";
@@ -53,6 +54,13 @@ export default async function CreatorDetail({ params }: { params: Promise<{ id: 
       {creator.last_error && creator.status === "CHECK_FAILED" && (
         <div className="rounded-lg border border-orange-500/40 bg-orange-500/10 p-3 text-sm">Last check failed: {creator.last_error}. This is not treated as a removal; it will retry automatically.</div>
       )}
+      <Panel title="Instagram bio preview">
+        <BioPreviewCard
+          username={creator.instagram_username}
+          displayName={creator.display_name}
+          snapshot={(() => { const l = checks.find((x) => x.bio_excerpt != null); return l ? { bio_excerpt: l.bio_excerpt, links: l.links ?? [], checked_at: l.checked_at, provider: l.provider, outcome: l.outcome, error: l.error } : null; })()}
+        />
+      </Panel>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Panel title="Details" className="lg:col-span-1">
           <dl className="space-y-2.5 text-sm">

@@ -84,7 +84,8 @@ export function applyCheckResult(
         last_checked_at: nowIso,
         consecutive_failures: failures,
         last_error: result.kind === "failed" ? result.error : result.reason,
-        next_check_at: new Date(now.getTime() + retryDelayMs(failures, settings)).toISOString(),
+        // An inconclusive read won't change by retrying soon: use the normal cadence.
+        next_check_at: result.kind === "failed" && result.inconclusive ? normalNext : new Date(now.getTime() + retryDelayMs(failures, settings)).toISOString(),
       },
     };
   }

@@ -190,8 +190,8 @@ export async function checkCreators(deps: EngineDeps, creators: MonitoredCreator
         provider: result.provider,
         lafetch_username: t.lafetchUsername,
         relay_url: t.relayUrl,
-        bio_excerpt: result.kind === "ok" ? result.bio.slice(0, 500) : null,
-        links: result.kind === "ok" ? result.links.slice(0, 10) : [],
+        bio_excerpt: result.kind === "ok" ? result.bio.slice(0, 500) : result.kind === "failed" && result.partial ? result.partial.bio.slice(0, 500) : null,
+        links: result.kind === "ok" ? result.links.slice(0, 10) : result.kind === "failed" && result.partial ? result.partial.links.slice(0, 10) : [],
         error: result.kind === "failed" ? result.error : result.kind === "unavailable" ? result.reason : null,
         duration_ms: Date.now() - started,
       });
